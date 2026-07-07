@@ -1,0 +1,19 @@
+{
+  "name": "dtlint",
+  "version": "0.1.0",
+  "description": "Design token linter CLI — flag hardcoded hex/px/font values and suggest the nearest design token",
+  "main": "dist/index.js",
+  "bin": {
+    "dtlint": "dist/index.js"
+  },
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@dtlint/core": "0.1.0",
+    "commander": "^12.1.0",
+    "fast-glob": "^3.3.2",
+    "picocolors": "^1.1.1"
+  }
+}

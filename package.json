@@ -1,0 +1,22 @@
+{
+  "name": "dtlint-monorepo",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Design token linter: flags hardcoded hex/px/font values and suggests the nearest design token",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "npm run build -w @dtlint/core && npm run build -w dtlint && npm run build -w dtlint-vscode --if-present",
+    "test": "vitest run",
+    "lint:self": "node packages/cli/dist/index.js scan examples/sample-app/src --config examples/sample-app/.dtlintrc.json"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.0",
+    "vitest": "^2.1.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

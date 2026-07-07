@@ -1,0 +1,39 @@
+{
+  "name": "dtlint-vscode",
+  "displayName": "dtlint — Design Token Linter",
+  "description": "Flags hardcoded hex/px/font values and suggests the nearest design token via Delta-E matching",
+  "version": "0.1.0",
+  "publisher": "dtlint",
+  "private": true,
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": ["Linters"],
+  "main": "dist/extension.js",
+  "activationEvents": [
+    "onLanguage:css",
+    "onLanguage:scss",
+    "onLanguage:less",
+    "onLanguage:javascript",
+    "onLanguage:javascriptreact",
+    "onLanguage:typescript",
+    "onLanguage:typescriptreact"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "dtlint.fixAllInFile",
+        "title": "dtlint: Fix all auto-fixable token violations in file"
+      }
+    ]
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@dtlint/core": "0.1.0"
+  },
+  "devDependencies": {
+    "@types/vscode": "^1.90.0"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "tokens": ["./design-tokens/tokens.json"],
+  "rules": {
+    "hardcoded-color": { "severity": "error", "autofixDeltaE": 2, "suggestDeltaE": 10 },
+    "hardcoded-spacing": { "severity": "warn", "autofixDeltaPx": 0, "suggestDeltaPx": 4 },
+    "generic-font": { "severity": "error" }
+  },
+  "ignore": ["**/*.stories.tsx", "**/generated/**"]
+}

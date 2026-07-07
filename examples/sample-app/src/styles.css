@@ -1,0 +1,24 @@
+.header {
+  /* exact token value — auto-fixable */
+  color: #1a73e8;
+  background: var(--color-surface-default);
+  /* near-miss: perceptually close to brand blue (ΔE ≈ 5.7) — suggest, not autofix */
+  border-bottom: 1px solid #3b82f6;
+  padding: 16px;
+}
+
+.card {
+  /* off-scale spacing */
+  margin: 17px;
+  gap: 8px;
+  border-radius: 12px;
+  /* generic font stack — should be a token */
+  font-family: Arial, sans-serif;
+}
+
+.alert {
+  /* rgb() form of the brand red */
+  color: rgb(217, 48, 37);
+  /* far from every token — flag with no candidate */
+  background: #00ff9c;
+}
