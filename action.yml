@@ -1,0 +1,35 @@
+# Reusable composite action: `uses: nandkk05/dtlint@v1`
+# Installs the published dtlint CLI from npm and runs `dtlint check`.
+# (Activates once dtlint is published to npm — see docs/publishing.md.)
+name: dtlint
+description: Block PRs containing hardcoded design values — suggests the nearest design token via Delta-E matching
+branding:
+  icon: droplet
+  color: blue
+
+inputs:
+  paths:
+    description: Files or directories to check (space-separated)
+    default: src
+  config:
+    description: Path to .dtlintrc.json (defaults to auto-discovery)
+    default: ''
+  max-warnings:
+    description: Fail when warning count exceeds this number (-1 = unlimited)
+    default: '-1'
+  version:
+    description: dtlint version to install from npm
+    default: latest
+
+runs:
+  using: composite
+  steps:
+    - name: Install dtlint
+      shell: bash
+      run: npm install -g dtlint@${{ inputs.version }}
+    - name: Run dtlint check
+      shell: bash
+      run: |
+        CONFIG_FLAG=""
+        if [ -n "${{ inputs.config }}" ]; then CONFIG_FLAG="--config ${{ inputs.config }}"; fi
+        dtlint check ${{ inputs.paths }} $CONFIG_FLAG --max-warnings ${{ inputs.max-warnings }}

@@ -1,6 +1,6 @@
 {
   "name": "@dtlint/core",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Shared engine: token ingestion, Delta-E fuzzy matching, scanners, and fix engine",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -8,11 +8,13 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.json"
+    "build": "tsc -p tsconfig.json",
+    "prepublishOnly": "npm run build"
   },
   "dependencies": {
     "@babel/parser": "^7.26.0",
     "@babel/traverse": "^7.26.0",
+    "@vue/compiler-sfc": "^3.5.39",
     "culori": "^4.0.1",
     "postcss": "^8.4.49",
     "postcss-scss": "^4.0.9"
@@ -20,5 +22,32 @@
   "devDependencies": {
     "@types/babel__traverse": "^7.20.6",
     "@types/culori": "^4.0.1"
+  },
+  "license": "MIT",
+  "author": "Nand Kishor (https://github.com/nandkk05)",
+  "homepage": "https://github.com/nandkk05/dtlint#readme",
+  "bugs": "https://github.com/nandkk05/dtlint/issues",
+  "keywords": [
+    "design-tokens",
+    "design-system",
+    "linter",
+    "figma",
+    "delta-e",
+    "ciede2000",
+    "css",
+    "tailwind",
+    "style-dictionary",
+    "dtcg"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nandkk05/dtlint.git",
+    "directory": "packages/core"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=18"
   }
 }

@@ -1,19 +1,49 @@
 {
   "name": "dtlint",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Design token linter CLI — flag hardcoded hex/px/font values and suggest the nearest design token",
   "main": "dist/index.js",
   "bin": {
     "dtlint": "dist/index.js"
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "scripts": {
-    "build": "tsc -p tsconfig.json"
+    "build": "tsc -p tsconfig.json",
+    "prepublishOnly": "npm run build"
   },
   "dependencies": {
-    "@dtlint/core": "0.1.0",
+    "@dtlint/core": "^0.2.0",
     "commander": "^12.1.0",
     "fast-glob": "^3.3.2",
     "picocolors": "^1.1.1"
+  },
+  "license": "MIT",
+  "author": "Nand Kishor (https://github.com/nandkk05)",
+  "homepage": "https://github.com/nandkk05/dtlint#readme",
+  "bugs": "https://github.com/nandkk05/dtlint/issues",
+  "keywords": [
+    "design-tokens",
+    "design-system",
+    "linter",
+    "figma",
+    "delta-e",
+    "ciede2000",
+    "css",
+    "tailwind",
+    "style-dictionary",
+    "dtcg"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nandkk05/dtlint.git",
+    "directory": "packages/cli"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=18"
   }
 }

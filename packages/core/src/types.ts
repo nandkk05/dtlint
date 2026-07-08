@@ -5,7 +5,8 @@ export type FindingContext =
   | 'jsx-style-string'
   | 'jsx-style-number'
   | 'jsx-attr-string'
-  | 'tagged-template';
+  | 'tagged-template'
+  | 'tailwind-arbitrary';
 
 export interface Finding {
   file: string;

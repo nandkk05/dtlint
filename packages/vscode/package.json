@@ -1,14 +1,31 @@
 {
   "name": "dtlint-vscode",
   "displayName": "dtlint — Design Token Linter",
-  "description": "Flags hardcoded hex/px/font values and suggests the nearest design token via Delta-E matching",
-  "version": "0.1.0",
+  "description": "Flags hardcoded hex/px/font values and suggests the nearest design token via Delta-E perceptual matching",
+  "version": "0.2.0",
   "publisher": "dtlint",
   "private": true,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nandkk05/dtlint.git",
+    "directory": "packages/vscode"
+  },
+  "bugs": "https://github.com/nandkk05/dtlint/issues",
+  "keywords": [
+    "design-tokens",
+    "design-system",
+    "linter",
+    "figma",
+    "css",
+    "tailwind"
+  ],
   "engines": {
     "vscode": "^1.90.0"
   },
-  "categories": ["Linters"],
+  "categories": [
+    "Linters"
+  ],
   "main": "dist/extension.js",
   "activationEvents": [
     "onLanguage:css",
@@ -17,7 +34,8 @@
     "onLanguage:javascript",
     "onLanguage:javascriptreact",
     "onLanguage:typescript",
-    "onLanguage:typescriptreact"
+    "onLanguage:typescriptreact",
+    "onLanguage:vue"
   ],
   "contributes": {
     "commands": [
@@ -28,12 +46,15 @@
     ]
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json"
+    "build": "tsc --noEmit -p tsconfig.json && node esbuild.mjs",
+    "package": "node esbuild.mjs --production && vsce package --no-dependencies"
   },
   "dependencies": {
-    "@dtlint/core": "0.1.0"
+    "@dtlint/core": "^0.2.0",
+    "vscode-languageclient": "^10.1.0"
   },
   "devDependencies": {
-    "@types/vscode": "^1.90.0"
+    "@types/vscode": "^1.90.0",
+    "@vscode/vsce": "^3.9.2"
   }
 }

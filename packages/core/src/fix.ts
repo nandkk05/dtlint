@@ -7,6 +7,9 @@ import type { Finding } from './types';
 export function replacementFor(finding: Finding): string | undefined {
   const match = finding.match;
   if (!match) return undefined;
+  // A Tailwind arbitrary value maps to a theme class we can't derive from
+  // the token file alone — suggest the token, never rewrite automatically.
+  if (finding.context === 'tailwind-arbitrary') return undefined;
   if (finding.context === 'jsx-style-number') return `'${match.replacement}'`;
   return match.replacement;
 }
