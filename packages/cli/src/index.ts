@@ -6,12 +6,18 @@ import fg from 'fast-glob';
 import pc from 'picocolors';
 import {
   applyFixes,
+  createBaseline,
+  filterByBaseline,
   findConfigFile,
+  loadBaseline,
   loadConfig,
   loadTokenIndex,
   replacementFor,
   ruleForKind,
+  saveBaseline,
   scanSource,
+  toSarif,
+  BASELINE_FILENAME,
   type DtlintConfig,
   type Finding,
   type TokenIndex,
@@ -23,6 +29,8 @@ interface RunContext {
   config: DtlintConfig;
   index: TokenIndex;
   files: string[];
+  /** Directory containing the resolved config; baseline lives beside it */
+  configDir: string;
 }
 
 function setup(paths: string[], configOpt?: string): RunContext {
@@ -43,7 +51,7 @@ function setup(paths: string[], configOpt?: string): RunContext {
       : abs.replace(/\\/g, '/');
   });
   const files = fg.sync(globs, { ignore: config.ignore, absolute: true });
-  return { config, index, files };
+  return { config, index, files, configDir: path.dirname(configPath) };
 }
 
 function scanAll(ctx: RunContext): Finding[] {
@@ -55,9 +63,29 @@ function scanAll(ctx: RunContext): Finding[] {
   return findings;
 }
 
+/**
+ * Apply the baseline beside the config file (if present and not disabled),
+ * so legacy debt is suppressed and only new violations surface.
+ */
+function applyBaseline(findings: Finding[], ctx: RunContext, disabled: boolean): Finding[] {
+  if (disabled) return findings;
+  const baselinePath = path.join(ctx.configDir, BASELINE_FILENAME);
+  const baseline = loadBaseline(baselinePath);
+  if (!baseline) return findings;
+  const { fresh, suppressed } = filterByBaseline(findings, baseline);
+  if (suppressed > 0) {
+    console.log(pc.dim(`baseline: ${suppressed} pre-existing finding(s) suppressed (${BASELINE_FILENAME})`));
+  }
+  return fresh;
+}
+
 function severityOf(f: Finding, config: DtlintConfig): 'warn' | 'error' {
   const sev = ruleForKind(config, f.kind).severity;
   return sev === 'error' ? 'error' : 'warn';
+}
+
+function isAutofixable(f: Finding): boolean {
+  return Boolean(f.match?.autofixable) && replacementFor(f) !== undefined;
 }
 
 function describe(f: Finding): string {
@@ -68,7 +96,7 @@ function describe(f: Finding): string {
       : f.match.deltaPx !== undefined
         ? `Δ ${f.match.deltaPx}px`
         : '';
-  const fix = f.match.autofixable ? pc.green(' (auto-fixable)') : '';
+  const fix = isAutofixable(f) ? pc.green(' (auto-fixable)') : '';
   return `use ${pc.cyan(f.match.token)}${dist ? ` [${dist}]` : ''}${fix}`;
 }
 
@@ -97,7 +125,7 @@ function printHuman(findings: Finding[], config: DtlintConfig): void {
 function summarize(findings: Finding[], config: DtlintConfig) {
   const errors = findings.filter((f) => severityOf(f, config) === 'error').length;
   const warnings = findings.length - errors;
-  const autofixable = findings.filter((f) => f.match?.autofixable).length;
+  const autofixable = findings.filter(isAutofixable).length;
   return { errors, warnings, autofixable };
 }
 
@@ -110,33 +138,52 @@ program
   .command('scan')
   .argument('[paths...]', 'files or directories to scan', [])
   .option('-c, --config <path>', 'path to .dtlintrc.json')
-  .option('--json', 'output findings as JSON')
+  .option('-f, --format <format>', 'output format: human | json | sarif', 'human')
+  .option('-o, --output <file>', 'write output to a file instead of stdout')
+  .option('--json', 'shorthand for --format json')
+  .option('--no-baseline', 'ignore an existing .dtlint-baseline.json')
   .description('scan for hardcoded values and print suggestions')
-  .action((paths: string[], opts: { config?: string; json?: boolean }) => {
-    const ctx = setup(paths, opts.config);
-    const findings = scanAll(ctx);
-    if (opts.json) {
-      console.log(JSON.stringify(findings, null, 2));
-      return;
-    }
-    printHuman(findings, ctx.config);
-    const { errors, warnings, autofixable } = summarize(findings, ctx.config);
-    console.log(
-      `${findings.length} finding(s): ${pc.red(`${errors} error(s)`)}, ${pc.yellow(
-        `${warnings} warning(s)`,
-      )}, ${pc.green(`${autofixable} auto-fixable`)} across ${ctx.files.length} file(s)`,
-    );
-  });
+  .action(
+    (
+      paths: string[],
+      opts: { config?: string; format: string; output?: string; json?: boolean; baseline: boolean },
+    ) => {
+      const ctx = setup(paths, opts.config);
+      const findings = applyBaseline(scanAll(ctx), ctx, !opts.baseline);
+      const format = opts.json ? 'json' : opts.format;
+
+      const emit = (text: string) =>
+        opts.output ? fs.writeFileSync(opts.output, text + '\n') : console.log(text);
+
+      if (format === 'json') {
+        emit(JSON.stringify(findings, null, 2));
+        return;
+      }
+      if (format === 'sarif') {
+        emit(JSON.stringify(toSarif(findings, ctx.config), null, 2));
+        if (opts.output) console.log(pc.green(`SARIF written to ${opts.output}`));
+        return;
+      }
+      printHuman(findings, ctx.config);
+      const { errors, warnings, autofixable } = summarize(findings, ctx.config);
+      console.log(
+        `${findings.length} finding(s): ${pc.red(`${errors} error(s)`)}, ${pc.yellow(
+          `${warnings} warning(s)`,
+        )}, ${pc.green(`${autofixable} auto-fixable`)} across ${ctx.files.length} file(s)`,
+      );
+    },
+  );
 
 program
   .command('check')
   .argument('[paths...]', 'files or directories to check', [])
   .option('-c, --config <path>', 'path to .dtlintrc.json')
   .option('--max-warnings <n>', 'fail when warning count exceeds n', '-1')
+  .option('--no-baseline', 'ignore an existing .dtlint-baseline.json')
   .description('CI mode: exit 1 when violations at error severity exist')
-  .action((paths: string[], opts: { config?: string; maxWarnings: string }) => {
+  .action((paths: string[], opts: { config?: string; maxWarnings: string; baseline: boolean }) => {
     const ctx = setup(paths, opts.config);
-    const findings = scanAll(ctx);
+    const findings = applyBaseline(scanAll(ctx), ctx, !opts.baseline);
     printHuman(findings, ctx.config);
     const { errors, warnings } = summarize(findings, ctx.config);
     const maxWarnings = parseInt(opts.maxWarnings, 10);
@@ -151,6 +198,25 @@ program
       process.exit(1);
     }
     console.log(pc.green(`dtlint check passed: 0 errors, ${warnings} warning(s)`));
+  });
+
+program
+  .command('baseline')
+  .argument('[paths...]', 'files or directories to snapshot', [])
+  .option('-c, --config <path>', 'path to .dtlintrc.json')
+  .description('record current violations as accepted debt (.dtlint-baseline.json beside the config)')
+  .action((paths: string[], opts: { config?: string }) => {
+    const ctx = setup(paths, opts.config);
+    const findings = scanAll(ctx);
+    const baseline = createBaseline(findings);
+    const baselinePath = path.join(ctx.configDir, BASELINE_FILENAME);
+    saveBaseline(baseline, baselinePath);
+    console.log(
+      pc.green(
+        `baseline written: ${findings.length} finding(s) recorded in ${path.relative(process.cwd(), baselinePath)}`,
+      ),
+    );
+    console.log(pc.dim('scan/check now report only NEW violations; delete the file to see everything again'));
   });
 
 program

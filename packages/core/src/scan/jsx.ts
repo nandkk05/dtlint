@@ -3,7 +3,13 @@ import traverse from '@babel/traverse';
 import type * as t from '@babel/types';
 import type { DtlintConfig, Finding, FindingContext, TokenIndex } from '../types';
 import { matchColor, matchSpacing } from '../match';
-import { COLOR_EXACT_RE, COLOR_RE, LineIndex, PX_RE } from './text';
+import {
+  COLOR_EXACT_RE,
+  COLOR_RE,
+  findTailwindArbitraryValues,
+  LineIndex,
+  PX_RE,
+} from './text';
 
 function camelToKebab(s: string): string {
   return s.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
@@ -157,6 +163,37 @@ export function scanJsx(
         node.value.expression.type === 'ObjectExpression'
       ) {
         scanStyleObject(node.value.expression);
+        return;
+      }
+
+      // Tailwind arbitrary values in className="bg-[#1A73E8] p-[17px]"
+      if (
+        (node.name.name === 'className' || node.name.name === 'class') &&
+        node.value?.type === 'StringLiteral' &&
+        typeof node.value.start === 'number'
+      ) {
+        const innerStart = node.value.start + 1;
+        for (const hit of findTailwindArbitraryValues(node.value.value)) {
+          const start = innerStart + hit.index;
+          const pos = lines.positionAt(start);
+          const rule = hit.kind === 'color' ? colorRule : spacingRule;
+          if (rule.severity === 'off') continue;
+          findings.push({
+            file,
+            kind: hit.kind,
+            context: 'tailwind-arbitrary',
+            rawValue: hit.rawValue,
+            property: hit.utility,
+            line: pos.line,
+            col: pos.col,
+            start,
+            end: start + hit.rawValue.length,
+            match:
+              hit.kind === 'color'
+                ? matchColor(hit.rawValue, index, colorRule, jsTemplate)
+                : matchSpacing(parseFloat(hit.rawValue), index, spacingRule, jsTemplate),
+          });
+        }
         return;
       }
 

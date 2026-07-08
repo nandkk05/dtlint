@@ -1,0 +1,787 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>dtlint — design token linter</title>
+<meta name="description" content="dtlint finds hardcoded hex, px, and font values in CSS and React/Vue code and suggests the nearest design token — matched by perceptual color distance, not string equality." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link
+  href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
+  rel="stylesheet"
+/>
+<style>
+:root {
+  --bg: #ffffff;
+  --surface: #fafafa;
+  --ink: #0e0e10;
+  --muted: #6b6e76;
+  --muted-2: #9a9da5;
+  --hairline: #e6e6e9;
+  --accent: #f0b429;
+  --ink-hover: #26262b;
+  --danger: #e5484d;
+  --danger-bg: #fdecec;
+  --success: #2fa968;
+  --success-bg: #e9f7f0;
+  --radius-sm: 5px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --font-body: "Inter", system-ui, -apple-system, sans-serif;
+  --font-display: "Bricolage Grotesque", var(--font-body);
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0b0b0c;
+    --surface: #141416;
+    --ink: #f2f2f3;
+    --muted: #9a9da5;
+    --muted-2: #6b6e76;
+    --hairline: #232327;
+    --accent: #f5c14d;
+    --danger-bg: #2a1516;
+    --success-bg: #12261c;
+    --ink-hover: #e4e4e6;
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 1rem;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+a { color: inherit; }
+
+::selection { background: var(--accent); color: #0e0e10; }
+
+.wrap {
+  max-width: 1060px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+/* ---------- Header ---------- */
+.header {
+  border-bottom: 1px solid var(--hairline);
+}
+.header__inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 0;
+}
+.wordmark {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.25rem;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+}
+.wordmark .tld { color: var(--muted-2); font-weight: 400; }
+.header__nav {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+.header__nav a {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--muted);
+  text-decoration: none;
+  transition: color 0.15s var(--ease);
+}
+.header__nav a:hover { color: var(--ink); }
+
+/* ---------- Buttons ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px;
+  border-radius: var(--radius-md);
+  font-family: var(--font-body);
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform 0.15s var(--ease), background 0.15s var(--ease), border-color 0.15s var(--ease);
+}
+.btn--primary {
+  background: var(--ink);
+  color: var(--bg);
+  border: 1px solid var(--ink);
+}
+.btn--primary:hover { background: var(--ink-hover); border-color: var(--ink-hover); transform: translateY(-1px); }
+.btn--ghost {
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--hairline);
+}
+.btn--ghost:hover { border-color: var(--muted); transform: translateY(-1px); }
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+/* ---------- Eyebrow ---------- */
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--muted-2);
+  margin: 0 0 14px;
+}
+
+/* ---------- Hero ---------- */
+.hero { padding: 88px 0 72px; }
+.hero__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: 56px;
+  align-items: center;
+}
+.hero h1 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(2rem, 4.2vw, 2.9rem);
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  margin: 0 0 18px;
+}
+.hero__sub {
+  color: var(--muted);
+  font-size: 1.05rem;
+  margin: 0 0 28px;
+  max-width: 44ch;
+}
+.hero__sub strong { color: var(--ink); font-weight: 600; }
+.hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 28px;
+}
+.hero__pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--success);
+  background: var(--success-bg);
+  border-radius: 999px;
+  padding: 5px 12px;
+  margin-bottom: 20px;
+}
+.hero__pill .dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--success);
+}
+
+/* install one-liner */
+.install {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  padding: 10px 14px;
+  background: var(--surface);
+}
+.install .prompt { color: var(--muted-2); user-select: none; }
+.copy-btn {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm);
+  padding: 3px 9px;
+  cursor: pointer;
+  transition: border-color 0.15s var(--ease), color 0.15s var(--ease);
+}
+.copy-btn:hover { border-color: var(--muted); color: var(--ink); }
+.copy-btn.copied { color: var(--success); border-color: var(--success); }
+
+/* ---------- Report card (hero mockup) ---------- */
+.report {
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+.report__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--hairline);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--muted-2);
+}
+.report__body {
+  margin: 0;
+  padding: 16px;
+  font-family: var(--font-mono);
+  font-size: 0.73rem;
+  line-height: 1.9;
+  overflow-x: auto;
+  white-space: pre;
+}
+.report .file { color: var(--ink); font-weight: 500; }
+.report .loc { color: var(--muted-2); }
+.report .sev-error { color: var(--danger); }
+.report .sev-warn { color: var(--accent); }
+.report .tok { color: var(--success); }
+.report .meta { color: var(--muted-2); }
+.report .sum { color: var(--muted); }
+.sw {
+  display: inline-block;
+  width: 0.78em; height: 0.78em;
+  border-radius: 3px;
+  border: 1px solid rgba(0,0,0,0.12);
+  vertical-align: -0.08em;
+  margin-right: 0.35em;
+}
+@media (prefers-color-scheme: dark) {
+  .sw { border-color: rgba(255,255,255,0.18); }
+}
+
+/* ---------- Sections ---------- */
+.section {
+  padding: 72px 0;
+  border-top: 1px solid var(--hairline);
+}
+.section h2 {
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 1.5rem;
+  letter-spacing: -0.015em;
+  margin: 0 0 10px;
+}
+.section__lede {
+  color: var(--muted);
+  max-width: 58ch;
+  margin: 0 0 40px;
+}
+.section__lede code, .card p code {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm);
+  padding: 1px 5px;
+}
+
+/* ---------- Cards ---------- */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.card {
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+}
+.card .eyebrow { margin-bottom: 10px; }
+.card h3 {
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 0 0 8px;
+}
+.card h3 .mono { font-family: var(--font-mono); font-weight: 500; }
+.card p {
+  color: var(--muted);
+  font-size: 0.9rem;
+  margin: 0 0 16px;
+}
+.card__code {
+  margin: auto 0 0;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1.7;
+  background: var(--bg);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  overflow-x: auto;
+  white-space: pre;
+}
+.card__code .bad { color: var(--danger); }
+.card__code .good { color: var(--success); }
+.card__code .dim { color: var(--muted-2); }
+.card__link {
+  margin-top: 16px;
+  font-size: 0.85rem;
+  font-weight: 500;
+  text-decoration: none;
+  color: var(--ink);
+  border-bottom: 1px solid var(--hairline);
+  align-self: flex-start;
+  padding-bottom: 1px;
+  transition: border-color 0.15s var(--ease);
+}
+.card__link:hover { border-color: var(--accent); }
+
+/* ---------- Delta-E scale (signature) ---------- */
+.scale { display: grid; gap: 14px; }
+.scale__row {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 24px;
+  align-items: center;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  padding: 18px 22px;
+}
+.scale__pair {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.scale__chip {
+  width: 44px; height: 44px;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(0,0,0,0.1);
+  flex: none;
+}
+@media (prefers-color-scheme: dark) {
+  .scale__chip { border-color: rgba(255,255,255,0.14); }
+}
+.scale__arrow { color: var(--muted-2); font-family: var(--font-mono); font-size: 0.8rem; }
+.scale__info { min-width: 0; }
+.scale__de {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  margin-bottom: 3px;
+}
+.scale__de .badge {
+  display: inline-block;
+  border-radius: var(--radius-sm);
+  padding: 1px 8px;
+  margin-left: 8px;
+  font-size: 0.72rem;
+}
+.badge--fix { background: var(--success-bg); color: var(--success); }
+.badge--suggest { background: var(--hairline); color: var(--ink); }
+.badge--flag { background: var(--danger-bg); color: var(--danger); }
+.scale__desc { color: var(--muted); font-size: 0.9rem; }
+.scale__desc code {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+}
+
+/* ---------- Config block ---------- */
+.codeblock {
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+.codeblock__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 16px;
+  border-bottom: 1px solid var(--hairline);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--muted-2);
+}
+.codeblock pre {
+  margin: 0;
+  padding: 16px;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  line-height: 1.75;
+  overflow-x: auto;
+}
+.codeblock .k { color: var(--ink); font-weight: 500; }
+.codeblock .v { color: var(--muted); }
+.codeblock .n { color: var(--success); }
+.config-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+  gap: 40px;
+  align-items: start;
+}
+.config-notes { display: grid; gap: 20px; }
+.config-notes h3 {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-size: 0.8rem;
+  margin: 0 0 4px;
+}
+.config-notes p { color: var(--muted); font-size: 0.9rem; margin: 0; }
+
+/* ---------- CI strip ---------- */
+.ci {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px;
+  justify-content: space-between;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  padding: 22px 26px;
+  margin-top: 40px;
+}
+.ci p { margin: 0; color: var(--muted); font-size: 0.9rem; max-width: 52ch; }
+.ci p strong { color: var(--ink); font-weight: 600; }
+.ci code {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  background: var(--bg);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm);
+  padding: 1px 6px;
+}
+
+/* ---------- Footer ---------- */
+.footer {
+  border-top: 1px solid var(--hairline);
+  padding: 36px 0 48px;
+}
+.footer__inner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--muted-2);
+  font-size: 0.85rem;
+}
+.footer a { color: var(--muted); text-decoration: none; }
+.footer a:hover { color: var(--ink); }
+.footer__links { display: flex; gap: 20px; }
+
+/* ---------- Motion ---------- */
+.rise {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 0.7s var(--ease), transform 0.7s var(--ease);
+}
+.rise.in { opacity: 1; transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rise { opacity: 1; transform: none; transition: none; }
+  .btn, .btn:hover { transform: none; transition: none; }
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 900px) {
+  .hero { padding: 56px 0 56px; }
+  .hero__grid { grid-template-columns: minmax(0, 1fr); gap: 40px; }
+  .cards { grid-template-columns: minmax(0, 1fr); }
+  .config-grid { grid-template-columns: minmax(0, 1fr); }
+  .scale__row { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .section { padding: 56px 0; }
+  .header__nav { gap: 14px; flex-wrap: wrap; justify-content: flex-end; }
+  .report__body { font-size: 0.72rem; }
+}
+</style>
+</head>
+<body>
+
+<header class="header">
+  <div class="wrap header__inner">
+    <a class="wordmark" href="#">dtlint</a>
+    <nav class="header__nav">
+      <a href="#catches">rules</a>
+      <a href="#matching">matching</a>
+      <a href="#get">install</a>
+      <a href="https://github.com/nandkk05/dtlint">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="wrap hero__grid">
+      <div>
+        <div class="hero__pill rise"><span class="dot"></span>open source · MIT</div>
+        <h1 class="rise">Your design system already named that color.</h1>
+        <p class="hero__sub rise">dtlint finds hardcoded hex, px, and font values in CSS and React/Vue code,
+          then suggests the nearest design token — matched by <strong>perceptual color distance
+          (CIEDE2000)</strong>, not string equality. Safe matches fix themselves.</p>
+        <div class="hero__actions rise">
+          <a class="btn btn--primary" href="https://github.com/nandkk05/dtlint">View on GitHub</a>
+          <a class="btn btn--ghost" href="#get">Get the CLI &amp; extension</a>
+        </div>
+        <div class="install rise">
+          <span class="prompt">$</span>
+          <span id="install-cmd">npm install -D dtlint</span>
+          <button class="copy-btn" data-copy="npm install -D dtlint">copy</button>
+        </div>
+      </div>
+
+      <div class="report rise">
+        <div class="report__head">
+          <span>dtlint scan src/</span>
+          <span>4 files</span>
+        </div>
+        <pre class="report__body"><span class="file">src/styles.css</span>
+  <span class="loc">3:10</span>   <span class="sev-error">error</span>  <span class="sw" style="background:#1a73e8"></span>#1a73e8 → <span class="tok"><span class="sw" style="background:#1a73e8"></span>color-brand-blue</span>  <span class="meta">ΔE 0 · auto-fixable</span>
+  <span class="loc">6:28</span>   <span class="sev-error">error</span>  <span class="sw" style="background:#3b82f6"></span>#3b82f6 → <span class="tok"><span class="sw" style="background:#1a73e8"></span>color-brand-blue</span>  <span class="meta">ΔE 5.66</span>
+  <span class="loc">12:11</span>  <span class="sev-warn">warn</span>   17px (margin) → <span class="tok">space-4</span>  <span class="meta">Δ 1px</span>
+  <span class="loc">16:16</span>  <span class="sev-error">error</span>  Arial, sans-serif → <span class="tok">font-body</span>
+
+<span class="file">src/Button.tsx</span>
+  <span class="loc">8:21</span>   <span class="sev-error">error</span>  <span class="sw" style="background:#d93025"></span>fill="#d93025" → <span class="tok"><span class="sw" style="background:#d93025"></span>color-danger</span>  <span class="meta">ΔE 0</span>
+
+<span class="sum">✖ 4 errors, 1 warning — 2 fixed by <span class="file">dtlint fix</span></span></pre>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="catches">
+    <div class="wrap">
+      <p class="eyebrow rise">what it catches</p>
+      <h2 class="rise">Three rules, span-precise fixes</h2>
+      <p class="section__lede rise">dtlint scans CSS, SCSS, and LESS, plus <code>style={{ }}</code> objects,
+        color-valued JSX attributes, and <code>styled.*</code> / <code>css</code> tagged templates in
+        JS/TS/JSX/TSX — and Vue style blocks.</p>
+      <div class="cards">
+        <article class="card rise">
+          <p class="eyebrow">hardcoded color</p>
+          <h3>Hex, rgb(), and hsl() literals</h3>
+          <p>Every raw color is compared against your palette in CIELAB space. Exact and
+            near-exact matches are auto-fixable; close ones are suggested for review.</p>
+          <pre class="card__code"><span class="dim">border-bottom:</span> <span class="bad">#3b82f6</span>;
+<span class="dim">→</span> <span class="good">var(--color-brand-blue)</span> <span class="dim">ΔE 5.66</span></pre>
+        </article>
+        <article class="card rise">
+          <p class="eyebrow">hardcoded spacing</p>
+          <h3>px on spacing properties</h3>
+          <p>Margins, paddings, and gaps written as raw px are matched to your spacing
+            scale by pixel distance — including numeric values in style objects.</p>
+          <pre class="card__code"><span class="dim">margin:</span> <span class="bad">17px</span>;
+<span class="dim">→</span> <span class="good">var(--space-4)</span> <span class="dim">Δ 1px</span></pre>
+        </article>
+        <article class="card rise">
+          <p class="eyebrow">generic font</p>
+          <h3>Ad-hoc font stacks</h3>
+          <p>Generic stacks like <code>Arial, sans-serif</code> are flagged and pointed at
+            the typography token your system already defines.</p>
+          <pre class="card__code"><span class="dim">font-family:</span> <span class="bad">Arial, sans-serif</span>;
+<span class="dim">→</span> <span class="good">var(--font-body)</span></pre>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="matching">
+    <div class="wrap">
+      <p class="eyebrow rise">how matching works</p>
+      <h2 class="rise">Matched by eye, not by string</h2>
+      <p class="section__lede rise">Two hex codes can differ in every character and still be the same color to a
+        human. dtlint measures the perceptual distance (ΔE) between a hardcoded value and every color token,
+        then acts on two thresholds you control.</p>
+      <div class="scale">
+        <div class="scale__row rise">
+          <div class="scale__pair">
+            <span class="scale__chip" style="background:#1a73e8"></span>
+            <span class="scale__arrow">→</span>
+            <span class="scale__chip" style="background:#1a74e9"></span>
+          </div>
+          <div class="scale__info">
+            <div class="scale__de">ΔE 0.4 <span class="badge badge--fix">auto-fixed</span></div>
+            <div class="scale__desc">Indistinguishable. At or below <code>autofixDeltaE</code>,
+              <code>dtlint fix</code> rewrites the value and the VS Code quick fix is marked preferred.</div>
+          </div>
+        </div>
+        <div class="scale__row rise">
+          <div class="scale__pair">
+            <span class="scale__chip" style="background:#3b82f6"></span>
+            <span class="scale__arrow">→</span>
+            <span class="scale__chip" style="background:#1a73e8"></span>
+          </div>
+          <div class="scale__info">
+            <div class="scale__de">ΔE 5.66 <span class="badge badge--suggest">suggested</span></div>
+            <div class="scale__desc">Close, but visibly different. Within <code>suggestDeltaE</code>, the nearest
+              token is suggested for manual review — you decide if it's a drift or a choice.</div>
+          </div>
+        </div>
+        <div class="scale__row rise">
+          <div class="scale__pair">
+            <span class="scale__chip" style="background:#8b5cf6"></span>
+            <span class="scale__arrow">→</span>
+            <span class="scale__chip" style="background:#1a73e8"></span>
+          </div>
+          <div class="scale__info">
+            <div class="scale__de">ΔE 27 <span class="badge badge--flag">design decision</span></div>
+            <div class="scale__desc">Not a match. Anything beyond the suggest bound is flagged as a color your
+              system doesn't have — a conversation with design, not an auto-fix.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="get">
+    <div class="wrap">
+      <p class="eyebrow rise">get dtlint</p>
+      <h2 class="rise">One engine, three surfaces</h2>
+      <p class="section__lede rise">The same scanner and fix engine runs in your terminal, your editor, and your CI.
+        Tokens load from W3C DTCG JSON or Style Dictionary files — export from Figma via Tokens Studio or figmage.</p>
+      <div class="cards">
+        <article class="card rise">
+          <p class="eyebrow">npm package</p>
+          <h3><span class="mono">dtlint</span> — CLI</h3>
+          <p><code>scan</code> to report, <code>check</code> to gate CI, <code>fix</code> to apply
+            every safe rewrite in place.</p>
+          <pre class="card__code"><span class="dim">$</span> npm install -D dtlint
+<span class="dim">$</span> npx dtlint scan src/</pre>
+          <a class="card__link" href="https://www.npmjs.com/package/dtlint">dtlint on npm →</a>
+        </article>
+        <article class="card rise">
+          <p class="eyebrow">vs code extension</p>
+          <h3><span class="mono">dtlint-vscode</span></h3>
+          <p>Diagnostics as you type, quick-fix code actions on every match, a fix-all command,
+            and hot reload when your token file changes.</p>
+          <pre class="card__code"><span class="bad">#3b82f6</span> <span class="dim">~~~~~~~</span>
+<span class="dim">Quick fix:</span> <span class="good">color-brand-blue</span></pre>
+          <a class="card__link" href="https://marketplace.visualstudio.com/items?itemName=dtlint.dtlint-vscode">dtlint on the Marketplace →</a>
+        </article>
+        <article class="card rise">
+          <p class="eyebrow">library</p>
+          <h3><span class="mono">@dtlint/core</span></h3>
+          <p>Token ingestion, Delta-E matching, the CSS and JS/TSX scanners, and the span-precise
+            fix engine — build your own integration on top.</p>
+          <pre class="card__code"><span class="dim">import</span> { scan } <span class="dim">from</span> "@dtlint/core"</pre>
+          <a class="card__link" href="https://www.npmjs.com/package/@dtlint/core">@dtlint/core on npm →</a>
+        </article>
+      </div>
+      <div class="ci rise">
+        <p><strong>Gate your pull requests.</strong> <code>dtlint check</code> exits 1 when error-severity
+          violations exist or warnings exceed <code>--max-warnings</code>. A ready-made GitHub Action ships in the repo.</p>
+        <a class="btn btn--ghost" href="https://github.com/nandkk05/dtlint/tree/main/examples/github-action">See the CI example</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="config">
+    <div class="wrap">
+      <p class="eyebrow rise">configuration</p>
+      <h2 class="rise">One file, three thresholds</h2>
+      <p class="section__lede rise">Point dtlint at your token files, set how strict each rule is, and ignore
+        what shouldn't count.</p>
+      <div class="config-grid">
+        <div class="codeblock rise">
+          <div class="codeblock__head">
+            <span>.dtlintrc.json</span>
+            <button class="copy-btn" data-copy='{
+  "tokens": ["./design-tokens/tokens.json"],
+  "rules": {
+    "hardcoded-color":   { "severity": "error", "autofixDeltaE": 2, "suggestDeltaE": 10 },
+    "hardcoded-spacing": { "severity": "warn",  "autofixDeltaPx": 0, "suggestDeltaPx": 4 },
+    "generic-font":      { "severity": "error" }
+  },
+  "ignore": ["**/*.stories.tsx", "**/generated/**"]
+}'>copy</button>
+          </div>
+          <pre>{
+  <span class="k">"tokens"</span>: [<span class="v">"./design-tokens/tokens.json"</span>],
+  <span class="k">"rules"</span>: {
+    <span class="k">"hardcoded-color"</span>:   { <span class="k">"severity"</span>: <span class="v">"error"</span>, <span class="k">"autofixDeltaE"</span>: <span class="n">2</span>, <span class="k">"suggestDeltaE"</span>: <span class="n">10</span> },
+    <span class="k">"hardcoded-spacing"</span>: { <span class="k">"severity"</span>: <span class="v">"warn"</span>,  <span class="k">"autofixDeltaPx"</span>: <span class="n">0</span>, <span class="k">"suggestDeltaPx"</span>: <span class="n">4</span> },
+    <span class="k">"generic-font"</span>:      { <span class="k">"severity"</span>: <span class="v">"error"</span> }
+  },
+  <span class="k">"ignore"</span>: [<span class="v">"**/*.stories.tsx"</span>, <span class="v">"**/generated/**"</span>]
+}</pre>
+        </div>
+        <div class="config-notes rise">
+          <div>
+            <h3>tokens</h3>
+            <p>W3C DTCG JSON (<code>$value</code>/<code>$type</code>, alias references) or legacy
+              Style Dictionary (<code>value</code>/<code>type</code>).</p>
+          </div>
+          <div>
+            <h3>autofixDeltaE</h3>
+            <p>Matches at or below this perceptual distance are safe to rewrite automatically.</p>
+          </div>
+          <div>
+            <h3>suggestDeltaE</h3>
+            <p>Beyond autofix but within this bound, the nearest token is suggested for review.
+              Farther than that, the value is flagged as a design decision.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="wrap footer__inner">
+    <span>dtlint · MIT licensed</span>
+    <nav class="footer__links">
+      <a href="https://github.com/nandkk05/dtlint">GitHub</a>
+      <a href="https://www.npmjs.com/package/dtlint">npm</a>
+      <a href="https://marketplace.visualstudio.com/items?itemName=dtlint.dtlint-vscode">VS Code</a>
+    </nav>
+  </div>
+</footer>
+
+<script>
+// copy → copied 1.5s flash
+document.querySelectorAll(".copy-btn").forEach(function (btn) {
+  btn.addEventListener("click", function () {
+    navigator.clipboard.writeText(btn.dataset.copy).then(function () {
+      btn.textContent = "copied";
+      btn.classList.add("copied");
+      setTimeout(function () {
+        btn.textContent = "copy";
+        btn.classList.remove("copied");
+      }, 1500);
+    });
+  });
+});
+
+// staged rise on load for the hero, scroll-triggered reveal below the fold
+var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+var risers = document.querySelectorAll(".rise");
+if (reduce || !("IntersectionObserver" in window)) {
+  risers.forEach(function (el) { el.classList.add("in"); });
+} else {
+  var heroRisers = document.querySelectorAll(".hero .rise");
+  heroRisers.forEach(function (el, i) {
+    setTimeout(function () { el.classList.add("in"); }, 80 + i * 90);
+  });
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (entry) {
+      if (entry.isIntersecting) {
+        entry.target.classList.add("in");
+        io.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.12 });
+  document.querySelectorAll(".section .rise").forEach(function (el) { io.observe(el); });
+}
+</script>
+
+</body>
+</html>

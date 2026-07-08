@@ -1,0 +1,50 @@
+{
+  "name": "@dtlint/language-server",
+  "version": "0.2.0",
+  "description": "Design token linter as a Language Server (LSP) — usable from VS Code, Neovim, JetBrains, or any LSP client",
+  "main": "dist/server.js",
+  "types": "dist/server.d.ts",
+  "bin": {
+    "dtlint-language-server": "dist/server.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "prepublishOnly": "npm run build"
+  },
+  "dependencies": {
+    "@dtlint/core": "^0.2.0",
+    "vscode-languageserver": "^9.0.1",
+    "vscode-languageserver-textdocument": "^1.0.12",
+    "vscode-uri": "^3.1.0"
+  },
+  "license": "MIT",
+  "author": "Nand Kishor (https://github.com/nandkk05)",
+  "homepage": "https://github.com/nandkk05/dtlint#readme",
+  "bugs": "https://github.com/nandkk05/dtlint/issues",
+  "keywords": [
+    "design-tokens",
+    "design-system",
+    "linter",
+    "figma",
+    "delta-e",
+    "ciede2000",
+    "css",
+    "tailwind",
+    "style-dictionary",
+    "dtcg"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nandkk05/dtlint.git",
+    "directory": "packages/language-server"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

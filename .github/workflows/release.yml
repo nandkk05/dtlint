@@ -1,0 +1,56 @@
+# Release automation: pushing a version tag (v0.2.0) publishes the npm
+# packages and packages the VS Code extension.
+#
+# Required repository secrets (Settings → Secrets → Actions):
+#   NPM_TOKEN — npm automation token with publish rights (docs/publishing.md)
+#   VSCE_PAT  — Azure DevOps PAT for the Marketplace publisher (optional;
+#               without it the .vsix is only attached as an artifact)
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          registry-url: https://registry.npmjs.org
+      - run: npm ci
+      - run: npm run build
+      - run: npx vitest run
+
+      - name: Publish npm packages
+        run: |
+          npm publish -w @dtlint/core
+          npm publish -w @dtlint/language-server
+          npm publish -w dtlint
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: Package VS Code extension
+        working-directory: packages/vscode
+        run: |
+          node esbuild.mjs --production
+          npx vsce package --no-dependencies -o dtlint-vscode.vsix
+
+      - name: Publish to VS Code Marketplace
+        if: ${{ env.VSCE_PAT != '' }}
+        working-directory: packages/vscode
+        run: npx vsce publish --no-dependencies --packagePath dtlint-vscode.vsix
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+
+      - name: Attach .vsix to the GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: packages/vscode/dtlint-vscode.vsix
+          generate_release_notes: true

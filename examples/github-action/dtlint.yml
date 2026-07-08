@@ -1,19 +1,16 @@
-# Example workflow: block PRs containing hardcoded design values.
-# Copy to .github/workflows/dtlint.yml in the consuming repository.
+# Example workflow for a repository consuming dtlint from npm.
+# Copy to .github/workflows/dtlint.yml in your repository.
 name: dtlint
 on:
   pull_request:
-    paths:
-      - '**/*.css'
-      - '**/*.scss'
-      - '**/*.less'
-      - '**/*.js'
-      - '**/*.jsx'
-      - '**/*.ts'
-      - '**/*.tsx'
-      - '**/*.vue'
+
+permissions:
+  contents: read
+  # needed only for the SARIF upload job
+  security-events: write
 
 jobs:
+  # Option A: one-liner via the composite action
   check:
     runs-on: ubuntu-latest
     steps:
@@ -21,7 +18,27 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - run: npm ci
-      # Fails the job (blocking the PR) when hardcoded colors/fonts at
-      # "error" severity exist. Spacing warnings are budgeted, not blocking.
-      - run: npx dtlint check src --max-warnings 25
+      - uses: nandkk05/dtlint@v1
+        with:
+          paths: src
+          max-warnings: '25'
+
+  # Option B: SARIF upload — findings appear as inline annotations on the
+  # PR diff and in the repository's Security → Code scanning tab.
+  sarif:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install -g dtlint
+      - run: dtlint scan src --format sarif --output dtlint.sarif
+      - uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: dtlint.sarif
+
+# Incremental adoption on a legacy codebase:
+#   npx dtlint baseline src        # snapshot existing debt once, commit the file
+# After that, scan/check report only NEW violations. CI stays green on old
+# debt and blocks only regressions.
